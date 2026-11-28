@@ -245,15 +245,28 @@ const CALLS = {
   "50":["house red","house white","Cabernet","Chardonnay","Pinot Grigio","Merlot"]
 };
 const ORDER = {blend:0,hot:1,stirred:2,shaken:3,built:4,wine:5,shot:6,bomb:7};
-const ORDER_TIP = {
-  blend:"Start the blender first so it runs while you build the rest.",
-  hot:"Get the hot drink going early.",
-  stirred:"Stirred drinks before shaken. They sit fine for a minute.",
-  shaken:"Shake after stirred drinks are done.",
-  built:"Build the highballs next. Pour carbonated mixers last so they stay fizzy.",
-  wine:"Wine can go anytime. Pour it while something else is blending or shaking.",
-  shot:"Shots go last, poured side by side in one pass.",
-  bomb:"Drop the bomb last, right at the hand-off."
+// Build-order hint wording
+const FIRST_WHY = {
+  blend:"Blender drinks go first so the blender runs while you build the rest.",
+  hot:"Get the hot drink going first so it's ready on time.",
+  stirred:"Stirred drinks go before shaken ones. They hold up fine for a minute.",
+  shaken:"Shaken drinks go before the built ones, so nothing sits and goes flat."
+};
+const LAST_WHY = {
+  built:"Pour the fizzy mixers last so they keep their bubbles.",
+  wine:"Pour the wine whenever you have a free hand.",
+  shot:"Shots go last so they're fresh when the order goes out.",
+  bomb:"Drop the bomb right as you hand it over."
+};
+const BATCH_TIP = {
+  shot:"Line up the shooters and pour them all in one pass.",
+  bomb:"Set up every glass first, then drop them all at hand-off.",
+  built:"Build them side by side and add the mixers last.",
+  shaken:"Shake them back to back. If they're the same drink, one big shake and split it.",
+  stirred:"Stir them back to back.",
+  blend:"If they're the same drink, blend them in one batch.",
+  hot:"Make them back to back.",
+  wine:"Pour them back to back."
 };
 
 const $ = id => document.getElementById(id);
@@ -357,12 +370,30 @@ function renderTicket(anim){
     $("logBtn").disabled = ticket.items.some(x=>x.grade===null);
   }));
 }
+function hintName(it){return (it.qty>1?it.qty+"× ":"")+displayName(it)}
+function listJoin(a){return a.length<2?a.join(""):a.length===2?a.join(" and "):a.slice(0,-1).join(", ")+", and "+a[a.length-1]}
 function showHint(){
-  const kinds=[...new Set(ticket.items.map(i=>i.kind))].sort((a,b)=>ORDER[a]-ORDER[b]);
-  const seq=[...ticket.items].sort((a,b)=>ORDER[a.kind]-ORDER[b.kind]).map(displayName);
-  let html = ticket.items.length>1 ? `<b>Build order:</b> ${seq.join(" → ")}<br>` : "";
-  html += ORDER_TIP[kinds[0]];
-  if(kinds.length>1) html += " " + ORDER_TIP[kinds[kinds.length-1]];
+  const total=ticket.items.reduce((n,i)=>n+i.qty,0);
+  if(total<2){$("hint").hidden=true;return}
+  // group the ticket into steps by kind, in build order
+  const groups=[];
+  [...ticket.items].sort((a,b)=>ORDER[a.kind]-ORDER[b.kind]).forEach(it=>{
+    const g=groups[groups.length-1];
+    if(g&&g.kind===it.kind) g.items.push(it); else groups.push({kind:it.kind,items:[it]});
+  });
+  const label=g=>listJoin(g.items.map(hintName));
+  let html;
+  if(groups.length===1){
+    html=`<b>Tip:</b> ${BATCH_TIP[groups[0].kind]}`;
+  }else{
+    const steps=groups.map(label);
+    html = groups.length===2
+      ? `<b>Build order:</b> ${steps[0]} first, then ${steps[1]}.`
+      : `<b>Build order:</b> ${steps[0]} first, then ${steps.slice(1,-1).join(", then ")}, and finish with ${steps[steps.length-1]}.`;
+    const last=groups[groups.length-1], bombs=last.kind==="bomb"&&last.items.reduce((n,i)=>n+i.qty,0)>1;
+    const why=[FIRST_WHY[groups[0].kind], bombs?"Drop the bombs right as you hand them over.":LAST_WHY[last.kind]].filter(Boolean);
+    if(why.length) html+="<br>"+why.join(" ");
+  }
   $("hint").innerHTML=html; $("hint").hidden=false;
 }
 
