@@ -124,6 +124,7 @@ legend{font-size:14px;color:var(--mute);text-transform:uppercase;letter-spacing:
     <div class="row"><div>Name the pour<p>"Shot of any liquor" becomes a specific call, like Jameson or Fireball</p></div><input type="checkbox" id="optCalls" checked></div>
     <div class="row"><div>Show packet numbers<p>Turn off to drill names only</p></div><input type="checkbox" id="optNums" checked></div>
     <div class="row"><div>Drill my misses<p>Drinks you get wrong show up more often</p></div><input type="checkbox" id="optWeak" checked></div>
+    <div class="row"><div>Extra drinks<p>10 popular drinks not in your packet: Aperol Spritz, Mojito, Mai Tai, Piña Colada, Dark 'n Stormy, Mudslide, Hurricane, Pickleback, Vegas Bomb, B-52</p></div><input type="checkbox" id="optExtras" checked></div>
     <div class="row"><div>Show recipes when grading<p>Glass, pour, garnish and straw from your packet, shown after you tap Served</p></div><input type="checkbox" id="optRecipe" checked></div>
     <div class="row"><div>Build-order hint<p>Which to start first, which to finish last</p></div><input type="checkbox" id="optHint"></div>
     <div class="row"><div>Timer<p>Turn off to practice without the clock</p></div><input type="checkbox" id="optTimer" checked></div>
@@ -156,7 +157,11 @@ const DRINKS = [
   ["43","Strawberry Daiquiri",6,"shaken"],["41","Top Shelf Margarita",6,"shaken"],["39","Margarita",6,"shaken"],
   ["42","Daiquiri",6,"shaken"],["40","Strawberry Margarita",6,"shaken"],
   ["48","Moscow Mule",7,"built"],["47","Paloma",7,"built"],["44","Bloody Mary",7,"built"],["50","Glass of Wine",7,"wine"],
-  ["45","Sex On The Beach",7,"built"],["49","Irish Coffee",7,"hot"],["46","Long Island Iced Tea",7,"built"]
+  ["45","Sex On The Beach",7,"built"],["49","Irish Coffee",7,"hot"],["46","Long Island Iced Tea",7,"built"],
+  // Extras (lesson 8): popular drinks not in the packet
+  ["E1","Aperol Spritz",8,"built"],["E2","Mojito",8,"built"],["E3","Mai Tai",8,"shaken"],["E4","Piña Colada",8,"blend"],
+  ["E5","Dark 'n Stormy",8,"built"],["E6","Mudslide",8,"built"],["E7","Hurricane",8,"shaken"],
+  ["E8","Pickleback",8,"shot"],["E9","Vegas Bomb",8,"bomb"],["E10","B-52",8,"shot"]
 ];
 // Packet specs (Minnesota School of Bartending). g = glass, s = steps, gn = garnish, st = straw (packet: every drink with ice gets a straw), n = note
 const R = {
@@ -212,13 +217,24 @@ const R = {
   "47":{g:"Tall cooler, salt rim, ice",s:["1½ oz tequila","½ oz simple syrup","½ oz lime juice","Fill with equal parts grapefruit & club soda"],gn:"Lime",st:1},
   "48":{g:"Copper mug, ice",s:["1½ oz vodka","½ oz lime juice","Fill with ginger beer"],gn:"Lime",st:1},
   "49":{g:"Hot drink glass",s:["1½ oz Irish whiskey","1 packet sugar","Fill ¾ with coffee","Stir","Top with whipped cream"],st:0},
-  "50":{g:"Wine glass",s:["5–6 oz desired wine"],st:0}
+  "50":{g:"Wine glass",s:["5–6 oz desired wine"],st:0},
+  // Extras: standard bar specs, not from the packet
+  "E1":{g:"Wine glass, ice",s:["3 oz prosecco","2 oz Aperol","Splash of club soda (~1 oz)"],gn:"Orange slice",st:1,x:1},
+  "E2":{g:"Tall cooler",s:["6–8 mint leaves","½ oz simple syrup","1 oz lime juice","Muddle gently","Add ice","1½ oz white rum","Fill with club soda"],gn:"Mint sprig & lime",st:1,x:1},
+  "E3":{g:"Lowball, ice",s:["Mixing glass, ice","1 oz white rum","½ oz triple sec","½ oz orgeat","¾ oz lime juice","Shake","Pour into lowball","Float ¾ oz dark rum"],gn:"Mint sprig & lime",st:1,x:1,n:"Many bars add pineapple and orange juice."},
+  "E4":{g:"Tall cooler (or hurricane glass)",s:["Blender, 1 cup ice","1½ oz white rum","2 oz cream of coconut","2 oz pineapple juice","Blend smooth","Pour into glass"],gn:"Pineapple & cherry",st:1,x:1},
+  "E5":{g:"Tall cooler, ice",s:["½ oz lime juice","Fill with ginger beer, leaving room","Float 1½ oz Gosling's Black Seal rum"],gn:"Lime",st:1,x:1,n:"The name is Gosling's trademark, so it's made with their black rum."},
+  "E6":{g:"Lowball, ice",s:["1 oz vodka","1 oz Kahlúa","1 oz Baileys"],st:1,x:1,n:"Frozen version: blend with ice (or ice cream) and drizzle chocolate inside the glass."},
+  "E7":{g:"Tall cooler (or hurricane glass), ice",s:["Mixing glass, ice","1 oz light rum","1 oz dark rum","1 oz passion fruit juice","1 oz orange juice","½ oz lime juice","½ oz simple syrup","Splash of grenadine","Shake","Pour into glass"],gn:"Orange & cherry",st:1,x:1,n:"Many bars use a Hurricane mix."},
+  "E8":{g:"2 shooters",s:["1½ oz Irish whiskey (usually Jameson)","1½ oz pickle brine as the chaser"],st:0,x:1,n:"Serve side by side: whiskey first, brine right after."},
+  "E9":{g:"Lowball + shooter",s:["Fill lowball ⅓ with Red Bull","Shooter: ¾ oz Crown Royal","¾ oz peach schnapps","Splash of cranberry","Drop shooter into Red Bull"],st:0,x:1,n:"A Royal Flush dropped into Red Bull, like a Jag Bomb."},
+  "E10":{g:"Shooter",s:["½ oz Kahlúa","½ oz Baileys (layer over a bar spoon)","½ oz Grand Marnier (layer on top)"],st:0,x:1,n:"Pour in that order, slowly over the back of a spoon, so it stays in three layers."}
 };
 function recipeHTML(num){
   const r=R[num]; if(!r) return "";
   return `<div class="recipe"><div class="rg">${r.g}</div><ul>${r.s.map(x=>`<li>${x}</li>`).join("")}</ul>
     <div class="rf"><span><b>Garnish:</b> ${r.gn||"None"}</span><span><b>Straw:</b> ${r.st?"Yes":"No"}</span></div>
-    ${r.n?`<div class="rn">${r.n}</div>`:""}</div>`;
+    ${r.n?`<div class="rn">${r.n}</div>`:""}${r.x?`<div class="rn">Standard bar spec, not from your packet.</div>`:""}</div>`;
 }
 const LESSONS = {1:"1 & 2",2:"3 & 4",3:"5 & 6",4:"7 & 8",5:"9 & 10",6:"11 & 12",7:"13 & 14"};
 const CALLS = {
@@ -245,7 +261,7 @@ const store = {
   get(k,d){try{const v=localStorage.getItem("btd_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},
   set(k,v){try{localStorage.setItem("btd_"+k,JSON.stringify(v))}catch(e){}}
 };
-let settings = Object.assign({sizes:[1,2,3],lessons:[1,2,3,4,5,6,7],shots:true,doubles:true,calls:true,nums:true,weak:true,hint:false,timer:true,recipes:true,par:45}, store.get("settings",{}));
+let settings = Object.assign({sizes:[1,2,3],lessons:[1,2,3,4,5,6,7],shots:true,doubles:true,calls:true,nums:true,weak:true,hint:false,timer:true,recipes:true,extras:true,par:45}, store.get("settings",{}));
 let stats = Object.assign({tickets:0,drinks:0,right:0,graded:0,secs:0,miss:{},seen:{}}, store.get("stats",{}));
 let ticket=null, t0=0, elapsed=0, tick=null, ticketNo=store.get("no",100);
 
@@ -267,7 +283,7 @@ Object.entries(LESSONS).forEach(([k,v])=>chip($("lessonChips"),"les"+k,"Lesson "
   if(c) settings.lessons.push(+k); else if(settings.lessons.length>1) settings.lessons=settings.lessons.filter(x=>x!==+k); else el.checked=true;
   saveSettings();
 }));
-[["optShots","shots"],["optDoubles","doubles"],["optCalls","calls"],["optNums","nums"],["optWeak","weak"],["optHint","hint"],["optTimer","timer"],["optRecipe","recipes"]].forEach(([id,k])=>{
+[["optShots","shots"],["optDoubles","doubles"],["optCalls","calls"],["optNums","nums"],["optWeak","weak"],["optHint","hint"],["optTimer","timer"],["optRecipe","recipes"],["optExtras","extras"]].forEach(([id,k])=>{
   $(id).checked=settings[k];
   $(id).addEventListener("change",e=>{settings[k]=e.target.checked;saveSettings();applyTimerVis();if(ticket)renderTicket(false)});
 });
@@ -296,7 +312,7 @@ function weightedPick(pool,exclude){
   return list[list.length-1];
 }
 function newTicket(){
-  const pool=DRINKS.filter(d=>settings.lessons.includes(d[2]));
+  const pool=DRINKS.filter(d=>d[2]===8?settings.extras:settings.lessons.includes(d[2]));
   const n=pick(settings.sizes);
   const used=new Set(), items=[];
   for(let i=0;i<n;i++){
@@ -419,7 +435,7 @@ $("speakBtn").addEventListener("click",()=>{
       if(it.qty>1){
         if(/^Shot of /.test(n)) n=n.replace(/^Shot of /,"shots of ");
         else if(/^Chilled shot of /.test(n)) n=n.replace(/^Chilled shot of /,"chilled shots of ");
-        else if(/(Shot|Bomb)$/.test(n)) n+="s";
+        else if(/(Shot|Bomb|Pickleback|B-52)$/.test(n)) n+="s";
         n=WORDS[it.qty]+" "+n;
       }
       return n;

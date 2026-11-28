@@ -4,7 +4,7 @@ Two pages, linked by the tabs at the top:
 
 - **Bottles** (`index.html`): brand-and-category flashcards
 - **Photos** (`photos.html`): every bottle with its photo; swap, add, remove or flag photos (commits to this repo with a GitHub token you paste once)
-- **Drinks** (`drinks.html`): random 1–3 drink order tickets for practicing the 50 packet recipes, with shot rounds, self-grading, missed-drink drilling, an optional timer, and optional recipe check (glass, pour, garnish, straw)
+- **Drinks** (`drinks.html`): random 1–3 drink order tickets for practicing the 50 packet recipes plus 10 optional extras, with shot rounds, self-grading, missed-drink drilling, an optional timer, and optional recipe check (glass, pour, garnish, straw)
 
 ## Bottles
 
