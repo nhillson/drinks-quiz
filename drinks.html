@@ -246,18 +246,9 @@ const CALLS = {
 };
 const ORDER = {blend:0,hot:1,stirred:2,shaken:3,built:4,wine:5,shot:6,bomb:7};
 // Build-order hint wording
-const FIRST_WHY = {
-  blend:"Blender drinks go first so the blender runs while you build the rest.",
-  hot:"Get the hot drink going first so it's ready on time.",
-  stirred:"Stirred drinks go before shaken ones. They hold up fine for a minute.",
-  shaken:"Shaken drinks go before the built ones, so nothing sits and goes flat."
-};
-const LAST_WHY = {
-  built:"Pour the fizzy mixers last so they keep their bubbles.",
-  wine:"Pour the wine whenever you have a free hand.",
-  shot:"Shots go last so they're fresh when the order goes out.",
-  bomb:"Drop the bomb right as you hand it over."
-};
+// Fizzy top-ups, so the hint only talks about bubbles when there are some
+const FIZZ = {"1":"tonic","2":"soda","3":"ginger ale","5":"7up","6":"Coke","7":"soda","12":"7up","14":"soda","16":"soda",
+  "17":"7up","17a":"7up","46":"Coke","47":"soda","48":"ginger beer","E1":"prosecco","E2":"soda","E5":"ginger beer"};
 const BATCH_TIP = {
   shot:"Line up the shooters and pour them all in one pass.",
   bomb:"Set up every glass first, then drop them all at hand-off.",
@@ -390,8 +381,28 @@ function showHint(){
     html = groups.length===2
       ? `<b>Build order:</b> ${steps[0]} first, then ${steps[1]}.`
       : `<b>Build order:</b> ${steps[0]} first, then ${steps.slice(1,-1).join(", then ")}, and finish with ${steps[steps.length-1]}.`;
-    const last=groups[groups.length-1], bombs=last.kind==="bomb"&&last.items.reduce((n,i)=>n+i.qty,0)>1;
-    const why=[FIRST_WHY[groups[0].kind], bombs?"Drop the bombs right as you hand them over.":LAST_WHY[last.kind]].filter(Boolean);
+    const first=groups[0], last=groups[groups.length-1], why=[];
+    const pl=n=>/^Glass of /.test(n)?n.replace(/^Glass/,"Glasses"):/^(Chilled )?[Ss]hot of /.test(n)?n.replace(/hot of/,"hots of"):/ on the rocks$/.test(n)?n:n+"s";
+    const nm=i=>"the "+(i.qty>1?pl(displayName(i)):displayName(i));
+    const names=g=>listJoin(g.items.map(nm));
+    const plural=g=>g.items.length>1||g.items[0].qty>1;
+    const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
+    // why the first step goes first
+    if(first.kind==="blend") why.push("Start the blender first so it runs while you make the rest.");
+    else if(first.kind==="hot") why.push(`${cap(names(first))} takes the longest, so start it first.`);
+    else if(first.kind==="stirred"&&groups[1].kind==="shaken"&&groups.length===2) why.push("A stirred drink holds up fine while you shake the next one.");
+    else if(first.kind==="stirred"||first.kind==="shaken") why.push(`${cap(names(first))} ${plural(first)?"take":"takes"} the most steps, so start there.`);
+    // why the last step goes last
+    if(last.kind==="built"){
+      const fizzy=last.items.filter(i=>FIZZ[i.num]);
+      if(fizzy.length) why.push(fizzy.length===1&&fizzy[0].qty===1
+        ? `${cap("the "+displayName(fizzy[0]))} goes last so the ${FIZZ[fizzy[0].num]} stays fizzy.`
+        : `${cap(listJoin(fizzy.map(nm)))} go last so they stay fizzy.`);
+      else why.push(`${cap(names(last))} ${plural(last)?"are":"is"} quick to build, so ${plural(last)?"they go":"it goes"} last.`);
+    }
+    else if(last.kind==="wine") why.push("Wine is a quick pour, so it can wait until the end.");
+    else if(last.kind==="shot") why.push("Shots go last so they're fresh when the order goes out.");
+    else if(last.kind==="bomb") why.push(plural(last)?"Drop the bombs right as you hand them over.":"Drop the bomb right as you hand it over.");
     if(why.length) html+="<br>"+why.join(" ");
   }
   $("hint").innerHTML=html; $("hint").hidden=false;
