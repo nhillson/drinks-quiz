@@ -80,6 +80,24 @@ legend{font-size:14px;color:var(--mute);text-transform:uppercase;letter-spacing:
 .weak span:last-child{font-family:var(--mono);color:var(--bad)}
 .muted{color:var(--mute);font-size:15px}
 @media (prefers-reduced-motion:no-preference){.ticket.print{animation:print .45s ease-out}@keyframes print{from{transform:translateY(-14px);opacity:.3}to{transform:none;opacity:1}}}
+/* Rush mode: order shows briefly, flips face-down, build from memory */
+.mode{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px}
+.mode button{border:none;background:transparent;color:var(--mute);padding:8px;text-transform:uppercase;letter-spacing:.08em}
+.mode button[aria-pressed="true"]{background:var(--bg);color:var(--brass);box-shadow:inset 0 0 0 1px var(--line)}
+body:not(.rush) .rush-only{display:none!important}
+body.rush .ticket-only{display:none!important}
+.timer.look{color:var(--brass)}
+.cv{font-size:14px;text-align:center;opacity:.75;padding:2px 0 8px}
+.cv.after{padding:8px 0 0}
+.blank{flex:1;height:14px;border-radius:3px;background:repeating-linear-gradient(90deg,#0000001f 0 12px,transparent 12px 16px)}
+.titem.tri{flex-wrap:wrap;row-gap:6px}
+.grade.wide{flex-basis:calc(100% - 44px);margin-left:44px}
+.grade.wide button{flex:1;font-family:var(--display);font-size:16px;padding:6px 4px}
+.grade button.on.fg{background:var(--brass);color:#1a1408}
+.actions .full{grid-column:1/-1}
+.rushset{border-bottom:1px solid var(--line);margin-bottom:12px;padding-bottom:6px}
+.rushset .row:first-child{border-top:none}
+.rushset fieldset{margin:6px 0 10px}
 .pages{display:flex;gap:6px;background:#1f1a17;border:1px solid #3a312b;border-radius:999px;padding:4px;margin-bottom:12px}.pages a{flex:1;text-align:center;padding:7px 0;border-radius:999px;color:#a89a8a;text-decoration:none;font:600 14px var(--display);letter-spacing:.02em}.pages a.on{background:#e3a33b;color:#1a1209}.pages a:focus-visible{outline:2px solid #e3a33b;outline-offset:2px}
 </style>
 </head>
@@ -88,14 +106,25 @@ legend{font-size:14px;color:var(--mute);text-transform:uppercase;letter-spacing:
   <nav class="pages" aria-label="Pages"><a href="./">Bottles</a><a class="on" href="drinks.html" aria-current="page">Drinks</a></nav>
   <header>
     <h1>Bar Ticket Drill</h1>
-    <button id="speakBtn" type="button" title="Read the ticket out loud">Call it</button>
+    <button id="speakBtn" class="ticket-only" type="button" title="Read the ticket out loud">Call it</button>
   </header>
 
-  <div class="stats" aria-label="Session stats">
+  <div class="mode" role="group" aria-label="Practice mode">
+    <button type="button" data-mode="ticket" aria-pressed="true">Tickets</button>
+    <button type="button" data-mode="rush" aria-pressed="false">Rush</button>
+  </div>
+
+  <div class="stats ticket-only" aria-label="Session stats">
     <div class="stat"><b id="sTickets">0</b><span>Tickets</span></div>
     <div class="stat"><b id="sDrinks">0</b><span>Drinks</span></div>
     <div class="stat"><b id="sAcc">–</b><span>Correct</span></div>
     <div class="stat" id="avgStat"><b id="sAvg">–</b><span>Sec/drink</span></div>
+  </div>
+  <div class="stats rush-only" aria-label="Rush stats">
+    <div class="stat" title="Biggest order you made with nothing wrong, forgotten or asked again"><b id="rBest">–</b><span>Best</span></div>
+    <div class="stat" title="Drinks you remembered"><b id="rRecall">–</b><span>Recall</span></div>
+    <div class="stat" title="Drinks you remembered and made right"><b id="rAcc">–</b><span>Correct</span></div>
+    <div class="stat" id="rAvgStat"><b id="rAvg">–</b><span>Sec/drink</span></div>
   </div>
 
   <div class="rail"><div class="ticket" id="ticket"><div class="empty">Tap <b>New ticket</b> to print an order.</div></div></div>
@@ -107,11 +136,21 @@ legend{font-size:14px;color:var(--mute);text-transform:uppercase;letter-spacing:
     <button class="primary" id="newBtn" type="button">New ticket</button>
     <button id="doneBtn" type="button" disabled>Served – grade it</button>
     <button id="logBtn" type="button" disabled>Log &amp; next</button>
+    <button id="askBtn" class="rush-only full" type="button" disabled title="Show the order again. The clock keeps running.">Ask again</button>
   </div>
 
   <details open>
-    <summary>Ticket settings</summary>
-    <fieldset>
+    <summary>Settings</summary>
+    <div class="rushset rush-only">
+      <div class="row"><div>Level up automatically<p>Starts at 3 drinks. A clean order adds one; anything wrong or forgotten drops one.</p></div><input type="checkbox" id="optAuto" checked></div>
+      <fieldset id="rsizeField">
+        <legend>Drinks per rush order (mix any)</legend>
+        <div class="chips" id="rsizeChips"></div>
+      </fieldset>
+      <div class="row"><div>Look time per drink (sec)<p>How long the order shows before it flips face-down</p></div><input type="number" id="optLook" min="1" max="10" step="1" value="3"></div>
+      <div class="row"><div>Hear it, don't see it<p>The order is read out loud once, like a guest at the bar, and never shown. Turn your sound on.</p></div><input type="checkbox" id="optHear"></div>
+    </div>
+    <fieldset class="ticket-only">
       <legend>Drinks per ticket (mix any)</legend>
       <div class="chips" id="sizeChips"></div>
     </fieldset>
@@ -127,7 +166,7 @@ legend{font-size:14px;color:var(--mute);text-transform:uppercase;letter-spacing:
     <div class="row"><div>Drill my misses<p>Drinks you get wrong show up more often</p></div><input type="checkbox" id="optWeak" checked></div>
     <div class="row"><div>Extra drinks<p>10 popular drinks not in your packet: Aperol Spritz, Mojito, Mai Tai, Piña Colada, Dark 'n Stormy, Mudslide, Hurricane, Pickleback, Vegas Bomb, B-52</p></div><input type="checkbox" id="optExtras" checked></div>
     <div class="row"><div>Show recipes when grading<p>Glass, pour, garnish and straw from your packet, shown after you tap Served</p></div><input type="checkbox" id="optRecipe" checked></div>
-    <div class="row"><div>Build-order hint<p>Which to start first, which to finish last</p></div><input type="checkbox" id="optHint"></div>
+    <div class="row ticket-only"><div>Build-order hint<p>Which to start first, which to finish last</p></div><input type="checkbox" id="optHint"></div>
     <div class="row"><div>Timer<p>Turn off to practice without the clock</p></div><input type="checkbox" id="optTimer" checked></div>
     <div class="row" id="parRow"><div>Par time per drink (sec)<p>Timer turns red past par</p></div><input type="number" id="optPar" min="10" max="180" step="5" value="45"></div>
   </details>
@@ -305,12 +344,20 @@ const store = {
   get(k,d){try{const v=localStorage.getItem("btd_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},
   set(k,v){try{localStorage.setItem("btd_"+k,JSON.stringify(v))}catch(e){}}
 };
-let settings = Object.assign({sizes:[1,2,3],lessons:[1,2,3,4,5,6,7],shots:true,doubles:true,calls:true,nums:true,weak:true,hint:false,timer:true,recipes:true,extras:true,callMix:true,par:45}, store.get("settings",{}));
+let settings = Object.assign({sizes:[1,2,3],lessons:[1,2,3,4,5,6,7],shots:true,doubles:true,calls:true,nums:true,weak:true,hint:false,timer:true,recipes:true,extras:true,callMix:true,par:45,
+  mode:"ticket",rsizes:[3,4,5],auto:true,look:3,hear:false}, store.get("settings",{}));
 let stats = Object.assign({tickets:0,drinks:0,right:0,graded:0,secs:0,miss:{},seen:{}}, store.get("stats",{}));
+// Rush stats: items = lines on the order (what you have to remember), drinks = total glasses
+const RSTATS0 = {orders:0,items:0,drinks:0,made:0,forgot:0,secs:0,best:0,level:3};
+let rstats = Object.assign({...RSTATS0}, store.get("rstats",{}));
 let ticket=null, t0=0, elapsed=0, tick=null, ticketNo=store.get("no",100);
+let lookEnd=0, coverT=null, rushMsg="";
+const LEVEL_MIN=2, LEVEL_MAX=8;
+const canSpeak = "speechSynthesis" in window && typeof SpeechSynthesisUtterance!=="undefined";
 
 function saveSettings(){store.set("settings",settings)}
 function saveStats(){store.set("stats",stats)}
+function saveRStats(){store.set("rstats",rstats)}
 
 // ---- settings UI ----
 function chip(container,id,label,checked,on){
@@ -327,18 +374,47 @@ Object.entries(LESSONS).forEach(([k,v])=>chip($("lessonChips"),"les"+k,"Lesson "
   if(c) settings.lessons.push(+k); else if(settings.lessons.length>1) settings.lessons=settings.lessons.filter(x=>x!==+k); else el.checked=true;
   saveSettings();
 }));
-[["optShots","shots"],["optDoubles","doubles"],["optCalls","calls"],["optNums","nums"],["optWeak","weak"],["optHint","hint"],["optTimer","timer"],["optRecipe","recipes"],["optExtras","extras"],["optCallMix","callMix"]].forEach(([id,k])=>{
+[2,3,4,5,6,7,8].forEach(n=>chip($("rsizeChips"),"rsize"+n,n+" drinks",settings.rsizes.includes(n),(c,el)=>{
+  if(c) settings.rsizes.push(n); else if(settings.rsizes.length>1) settings.rsizes=settings.rsizes.filter(x=>x!==n); else el.checked=true;
+  saveSettings();
+}));
+[["optShots","shots"],["optDoubles","doubles"],["optCalls","calls"],["optNums","nums"],["optWeak","weak"],["optHint","hint"],["optTimer","timer"],["optRecipe","recipes"],["optExtras","extras"],["optCallMix","callMix"],["optAuto","auto"],["optHear","hear"]].forEach(([id,k])=>{
   $(id).checked=settings[k];
-  $(id).addEventListener("change",e=>{settings[k]=e.target.checked;saveSettings();applyTimerVis();if(ticket)renderTicket(false)});
+  $(id).addEventListener("change",e=>{settings[k]=e.target.checked;saveSettings();applyTimerVis();refreshUI();if(ticket)renderTicket(false)});
 });
 function applyTimerVis(){
-  const on=settings.timer;
-  $("timer").hidden=!on; $("parRow").hidden=!on; $("avgStat").hidden=!on;
-  document.querySelector(".stats").style.gridTemplateColumns=on?"repeat(4,1fr)":"repeat(3,1fr)";
+  const on=settings.timer, look=!!(ticket&&ticket.rush&&ticket.phase==="look");
+  $("timer").hidden=!on&&!look; $("parRow").hidden=!on; $("avgStat").hidden=!on; $("rAvgStat").hidden=!on;
+  document.querySelectorAll(".stats").forEach(s=>s.style.gridTemplateColumns=on?"repeat(4,1fr)":"repeat(3,1fr)");
 }
 applyTimerVis();
 $("optPar").value=settings.par;
 $("optPar").addEventListener("change",e=>{settings.par=Math.max(10,Math.min(180,+e.target.value||45));e.target.value=settings.par;saveSettings();updateTimer()});
+$("optLook").value=settings.look;
+$("optLook").addEventListener("change",e=>{settings.look=Math.max(1,Math.min(10,Math.round(+e.target.value)||3));e.target.value=settings.look;saveSettings();refreshUI()});
+function refreshUI(){
+  $("rsizeField").hidden=settings.auto;
+  if(!ticket) renderTicket(false);
+  setButtons();
+}
+function setButtons(){
+  const t=ticket, rush=settings.mode==="rush", done=$("doneBtn");
+  $("newBtn").textContent=rush?"New rush order":"New ticket";
+  if(t&&t.rush&&t.phase==="look"){done.textContent=t.hear?"Got it – go":"Got it – flip it";done.disabled=false}
+  else{done.textContent="Served – grade it";done.disabled=!t||t.graded}
+  $("askBtn").disabled=!(t&&t.rush&&t.phase==="build");
+  $("logBtn").disabled=!(t&&t.graded&&!t.logged&&!t.items.some(x=>x.grade===null));
+}
+function setMode(m){
+  settings.mode=m; saveSettings();
+  document.body.classList.toggle("rush",m==="rush");
+  document.querySelectorAll(".mode button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.mode===m)));
+  clearInterval(tick); tick=null; clearRush(); ticket=null; elapsed=0; rushMsg="";
+  $("hint").hidden=true;
+  refreshUI(); applyTimerVis(); updateTimer();
+  if(m==="ticket") newTicket();
+}
+document.querySelectorAll(".mode button").forEach(b=>b.addEventListener("click",()=>{if(settings.mode!==b.dataset.mode)setMode(b.dataset.mode)}));
 
 // ---- ticket generation ----
 const pick = a => a[Math.floor(Math.random()*a.length)];
@@ -356,8 +432,10 @@ function weightedPick(pool,exclude){
   return list[list.length-1];
 }
 function newTicket(){
+  clearInterval(tick); clearRush();
+  const rush=settings.mode==="rush";
   const pool=DRINKS.filter(d=>d[2]===8?settings.extras:settings.lessons.includes(d[2]));
-  const n=pick(settings.sizes);
+  const n=Math.min(pool.length, rush?(settings.auto?rstats.level:pick(settings.rsizes)):pick(settings.sizes));
   const used=new Set(), items=[];
   for(let i=0;i<n;i++){
     const d=weightedPick(pool,used); used.add(d[0]);
@@ -372,10 +450,23 @@ function newTicket(){
   }
   ticketNo++; store.set("no",ticketNo);
   ticket={no:ticketNo,items,time:new Date(),graded:false};
+  if(rush){
+    Object.assign(ticket,{rush:true,asks:0,hear:settings.hear&&canSpeak,level:settings.auto?n:null});
+    if(rushMsg){$("hint").innerHTML=rushMsg;$("hint").hidden=false;rushMsg=""} else $("hint").hidden=true;
+    startLook(); return;
+  }
   renderTicket(true);
   startTimer();
-  $("doneBtn").disabled=false; $("logBtn").disabled=true;
+  setButtons();
   if(settings.hint) showHint(); else $("hint").hidden=true;
+}
+function emptyText(){
+  if(settings.mode!=="rush") return "Tap <b>New ticket</b> to print an order.";
+  const lvl=settings.auto?` You're at level ${rstats.level}: ${rstats.level} drinks.`:"";
+  const how=settings.hear&&canSpeak
+    ? "You'll hear the order once. Build it from memory."
+    : `The order shows for ${settings.look} sec per drink, then flips face-down. Build it from memory.`;
+  return `Tap <b>New rush order</b>. ${how}${lvl}`;
 }
 function displayName(it){
   if(it.brand) return CALL_MIX[it.num][0].replace("{B}",SAY[it.brand.b]||it.brand.b);
@@ -388,21 +479,36 @@ function displayName(it){
 }
 function renderTicket(anim){
   const el=$("ticket");
-  if(!ticket){return}
-  const hh=ticket.time.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});
-  const count=ticket.items.reduce((s,i)=>s+i.qty,0);
-  el.innerHTML=`<div class="tmeta"><span>TKT #${ticket.no}</span><span>${count} drink${count>1?"s":""}</span><span>${hh}</span></div>`+
-    ticket.items.map((it,i)=>`<div class="titem">
+  if(!ticket){el.innerHTML=`<div class="empty">${emptyText()}</div>`;return}
+  const t=ticket;
+  const hh=t.time.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});
+  const count=t.items.reduce((s,i)=>s+i.qty,0);
+  const mid=t.rush?(t.level?`LEVEL ${t.level}`:`${t.items.length} items`):`${count} drink${count>1?"s":""}`;
+  // Rush: face-down while you build (unless you asked again), and the whole time in hear-it mode
+  const covered=t.rush&&((t.phase==="build"&&!t.revealed)||(t.phase==="look"&&t.hear));
+  const body=covered
+    ? `<div class="cv">${t.phase==="look"?"Listen…":"Order's in your head. Build it."}</div>`+
+      t.items.map(()=>`<div class="titem"><span class="qty">··</span><span class="blank"></span></div>`).join("")+
+      (t.asks?`<div class="cv after">Asked again ${t.asks}×</div>`:"")
+    : t.items.map((it,i)=>`<div class="titem${t.graded&&t.rush?" tri":""}">
       <span class="qty ${it.qty>1?"multi":""}">${it.qty}×</span>
       <span class="dname">${displayName(it)}${settings.nums?`<span class="dnum">#${it.num}${it.call||it.brand?" · "+it.name:""}</span>`:""}</span>
-      ${ticket.graded?`<span class="grade"><button type="button" class="ok ${it.grade===true?"on":""}" data-i="${i}" data-g="1" aria-label="Made correctly">✓</button><button type="button" class="no ${it.grade===false?"on":""}" data-i="${i}" data-g="0" aria-label="Made incorrectly">✗</button></span>`:""}
-    </div>${ticket.graded&&settings.recipes?recipeHTML(it.num,it.brand):""}`).join("");
+      ${t.graded?gradeHTML(it,i):""}
+    </div>${t.graded&&settings.recipes?recipeHTML(it.num,it.brand):""}`).join("");
+  el.innerHTML=`<div class="tmeta"><span>TKT #${t.no}</span><span>${mid}</span><span>${hh}</span></div>`+body;
   if(anim){el.classList.remove("print");void el.offsetWidth;el.classList.add("print")}
   el.querySelectorAll(".grade button").forEach(b=>b.addEventListener("click",()=>{
-    ticket.items[+b.dataset.i].grade = b.dataset.g==="1";
+    const g=b.dataset.g;
+    t.items[+b.dataset.i].grade = g==="1"?true:g==="0"?false:"f";
     renderTicket(false);
-    $("logBtn").disabled = ticket.items.some(x=>x.grade===null);
+    setButtons();
   }));
+}
+function gradeHTML(it,i){
+  const b=(cls,g,on,label,aria)=>`<button type="button" class="${cls} ${on?"on":""}" data-i="${i}" data-g="${g}" aria-label="${aria}" aria-pressed="${on}">${label}</button>`;
+  return ticket.rush
+    ? `<span class="grade wide">${b("ok","1",it.grade===true,"Made it","Remembered and made right")}${b("no","0",it.grade===false,"Wrong","Remembered but made wrong")}${b("fg","f",it.grade==="f","Forgot","Forgot it")}</span>`
+    : `<span class="grade">${b("ok","1",it.grade===true,"✓","Made correctly")}${b("no","0",it.grade===false,"✗","Made incorrectly")}</span>`;
 }
 function hintName(it){return (it.qty>1?it.qty+"× ":"")+displayName(it)}
 function listJoin(a){return a.length<2?a.join(""):a.length===2?a.join(" and "):a.slice(0,-1).join(", ")+", and "+a[a.length-1]}
@@ -455,6 +561,14 @@ function showHint(){
 function parTotal(){return ticket?ticket.items.reduce((s,i)=>s+(i.kind==="shot"?Math.min(i.qty,2):i.qty),0)*settings.par:0}
 function fmt(s){return Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0")}
 function updateTimer(){
+  const tm=$("timer");
+  if(ticket&&ticket.rush&&ticket.phase==="look"){
+    tm.classList.remove("over"); tm.classList.add("look");
+    tm.firstChild.nodeValue=ticket.hear?"···":fmt(Math.ceil(Math.max(0,(lookEnd-performance.now())/1000)));
+    $("par").textContent=ticket.hear?"Listen":"Memorize";
+    return;
+  }
+  tm.classList.remove("look");
   $("timer").firstChild.nodeValue=fmt(elapsed);
   const p=parTotal();
   $("par").textContent = ticket ? "Par "+fmt(p) : " ";
@@ -466,18 +580,60 @@ function startTimer(){
 }
 function stopTimer(){clearInterval(tick);tick=null;elapsed=(performance.now()-t0)/1000;updateTimer()}
 
+// ---- rush: look (countdown or spoken order), then build face-down ----
+function startLook(){
+  const t=ticket; t.phase="look";
+  clearInterval(tick); tick=null;
+  if(t.hear){
+    renderTicket(true); applyTimerVis(); updateTimer(); setButtons();
+    say(orderText(),
+      ()=>{if(ticket===t&&t.phase==="look")startBuild()},
+      ()=>{if(ticket===t&&t.phase==="look"){t.hear=false;startLook()}}); // no sound: show it instead
+    return;
+  }
+  lookEnd=performance.now()+settings.look*t.items.length*1000;
+  renderTicket(true); applyTimerVis(); setButtons();
+  tick=setInterval(()=>{if(performance.now()>=lookEnd)startBuild();else updateTimer()},200);
+  updateTimer();
+}
+function startBuild(){
+  const t=ticket; if(!t||!t.rush||t.phase!=="look") return;
+  t.phase="build"; t.revealed=false;
+  clearRush(); $("hint").hidden=true;
+  renderTicket(false); startTimer(); applyTimerVis(); setButtons();
+}
+function clearRush(){
+  clearTimeout(coverT); coverT=null;
+  if(canSpeak) try{speechSynthesis.cancel()}catch(e){}
+}
+$("askBtn").addEventListener("click",()=>{
+  const t=ticket; if(!t||!t.rush||t.phase!=="build") return;
+  t.asks++;
+  const reveal=()=>{
+    if(ticket!==t||t.phase!=="build") return;
+    t.revealed=true; renderTicket(false);
+    clearTimeout(coverT);
+    coverT=setTimeout(()=>{if(ticket===t&&t.phase==="build"){t.revealed=false;renderTicket(false)}},settings.look*t.items.length*1000);
+  };
+  if(t.hear){renderTicket(false);say(orderText(),null,reveal);return}
+  reveal();
+});
+
 // ---- flow ----
+function logCurrent(){if(ticket&&ticket.rush)logRush();else logTicket()}
 $("newBtn").addEventListener("click",()=>{
-  if(ticket && ticket.graded && !ticket.logged && !ticket.items.some(x=>x.grade===null)) logTicket();
+  if(ticket && ticket.graded && !ticket.logged && !ticket.items.some(x=>x.grade===null)) logCurrent();
   newTicket(); scrollToTicket();
 });
 $("doneBtn").addEventListener("click",()=>{
   if(!ticket) return;
-  stopTimer(); ticket.graded=true; ticket.secs=elapsed; renderTicket(false);
-  $("doneBtn").disabled=true;
+  if(ticket.rush&&ticket.phase==="look"){startBuild();return}
+  stopTimer(); clearRush(); ticket.graded=true; ticket.secs=elapsed;
+  if(ticket.rush) ticket.phase="done";
+  renderTicket(false); setButtons(); applyTimerVis();
   scrollToTicket();
 });
-$("logBtn").addEventListener("click",()=>{logTicket();newTicket();scrollToTicket()});
+$("logBtn").addEventListener("click",()=>{logCurrent();newTicket();scrollToTicket()});
 function scrollToTicket(){
   const reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
   const y=document.querySelector(".rail").getBoundingClientRect().top+window.scrollY;
@@ -495,7 +651,38 @@ function logTicket(){
   });
   saveStats(); renderStats();
 }
+function logRush(){
+  const t=ticket; if(!t||t.logged) return;
+  t.logged=true;
+  const n=t.items.length;
+  let made=0, wrong=0, forgot=0;
+  rstats.orders++; rstats.items+=n; rstats.drinks+=t.items.reduce((s,i)=>s+i.qty,0); rstats.secs+=t.secs;
+  t.items.forEach(it=>{
+    stats.seen[it.num]=(stats.seen[it.num]||0)+1;
+    // A wrong build counts toward "Most missed"; forgetting is a memory slip, not a recipe miss
+    if(it.grade===true){made++; if(stats.miss[it.num]) stats.miss[it.num]=Math.max(0,stats.miss[it.num]-1);}
+    else if(it.grade===false){wrong++; stats.miss[it.num]=(stats.miss[it.num]||0)+1;}
+    else forgot++;
+  });
+  rstats.made+=made; rstats.forgot+=forgot;
+  const clean=made===n&&!t.asks;
+  if(clean) rstats.best=Math.max(rstats.best,n);
+  if(t.level){
+    if(clean) rushMsg=rstats.level<LEVEL_MAX
+      ? `<b>Clean order.</b> Up to ${++rstats.level} drinks.`
+      : `<b>Clean order</b> at the top level, ${LEVEL_MAX} drinks.`;
+    else if(wrong||forgot) rushMsg=rstats.level>LEVEL_MIN
+      ? `<b>Back to ${--rstats.level} drinks.</b> Get those clean, then climb again.`
+      : `<b>Staying at ${rstats.level} drinks.</b> Get these clean first.`;
+    else rushMsg=`<b>All made, but you asked again.</b> Staying at ${rstats.level} drinks.`;
+  }else if(clean) rushMsg="<b>Clean order.</b>";
+  saveStats(); saveRStats(); renderStats();
+}
 function renderStats(){
+  $("rBest").textContent=rstats.best||"–";
+  $("rRecall").textContent=rstats.items?Math.round((rstats.items-rstats.forgot)/rstats.items*100)+"%":"–";
+  $("rAcc").textContent=rstats.items?Math.round(rstats.made/rstats.items*100)+"%":"–";
+  $("rAvg").textContent=rstats.drinks?Math.round(rstats.secs/rstats.drinks):"–";
   $("sTickets").textContent=stats.tickets;
   $("sDrinks").textContent=stats.drinks;
   $("sAcc").textContent=stats.graded?Math.round(stats.right/stats.graded*100)+"%":"–";
@@ -506,33 +693,45 @@ function renderStats(){
     : `<p class="muted">No misses logged yet. A miss drops off after you make that drink right again.</p>`;
 }
 $("resetBtn").addEventListener("click",()=>{
-  if($("resetBtn").dataset.arm){stats={tickets:0,drinks:0,right:0,graded:0,secs:0,miss:{},seen:{}};saveStats();renderStats();$("resetBtn").textContent="Reset stats";delete $("resetBtn").dataset.arm}
+  if($("resetBtn").dataset.arm){stats={tickets:0,drinks:0,right:0,graded:0,secs:0,miss:{},seen:{}};rstats={...RSTATS0};rushMsg="";saveStats();saveRStats();renderStats();refreshUI();$("resetBtn").textContent="Reset stats";delete $("resetBtn").dataset.arm}
   else{$("resetBtn").dataset.arm=1;$("resetBtn").textContent="Tap again to reset";setTimeout(()=>{$("resetBtn").textContent="Reset stats";delete $("resetBtn").dataset.arm},3000)}
 });
 
 // ---- read it out loud like a server ----
 const WORDS={1:"one",2:"two",3:"three"};
-$("speakBtn").addEventListener("click",()=>{
-  if(!ticket) return;
+function orderText(){
+  return "Order in. "+ticket.items.map(it=>{
+    let n=displayName(it);
+    if(it.qty>1){
+      if(/^Shot of /.test(n)) n=n.replace(/^Shot of /,"shots of ");
+      else if(/^Chilled shot of /.test(n)) n=n.replace(/^Chilled shot of /,"chilled shots of ");
+      else if(/(Shot|Bomb|Pickleback|B-52)$/.test(n)) n+="s";
+      n=WORDS[it.qty]+" "+n;
+    }
+    return n;
+  }).join(", ");
+}
+// Speak once; onend fires when it finishes (with a backup timer, since some phones never send the end event)
+// If speech fails outright (not just cut off by us), onfail runs instead so the order can be shown.
+function say(text,onend,onfail){
+  let fired=false, to=null;
+  const fin=ok=>{if(fired)return;fired=true;clearTimeout(to);if(!ok&&onfail)onfail();else if(onend)onend()};
+  if(!canSpeak){fin(false);return}
   try{
-    const text=ticket.items.map(it=>{
-      let n=displayName(it);
-      if(it.qty>1){
-        if(/^Shot of /.test(n)) n=n.replace(/^Shot of /,"shots of ");
-        else if(/^Chilled shot of /.test(n)) n=n.replace(/^Chilled shot of /,"chilled shots of ");
-        else if(/(Shot|Bomb|Pickleback|B-52)$/.test(n)) n+="s";
-        n=WORDS[it.qty]+" "+n;
-      }
-      return n;
-    }).join(", ");
     speechSynthesis.cancel();
-    const u=new SpeechSynthesisUtterance("Order in. "+text.replace(/&/g,"and")); u.rate=1.05;
+    const u=new SpeechSynthesisUtterance(text.replace(/&/g,"and")); u.rate=1.05;
+    if(onend||onfail){
+      u.onend=()=>fin(true);
+      u.onerror=e=>fin(e&&(e.error==="interrupted"||e.error==="canceled"));
+      to=setTimeout(()=>fin(true),(2+text.split(/\s+/).length*.5)*1000);
+    }
     speechSynthesis.speak(u);
-  }catch(e){}
-});
+  }catch(e){fin(false)}
+}
+$("speakBtn").addEventListener("click",()=>{if(ticket)say(orderText())});
 
 renderStats();
-newTicket();
+setMode(settings.mode==="rush"?"rush":"ticket");
 </script>
 <script>
 /* Keep the screen awake while this page is open (Screen Wake Lock API). */
