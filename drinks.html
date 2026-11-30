@@ -121,6 +121,7 @@ legend{font-size:14px;color:var(--mute);text-transform:uppercase;letter-spacing:
     </fieldset>
     <div class="row"><div>Shot rounds<p>Shots sometimes come as 2 or 3</p></div><input type="checkbox" id="optShots" checked></div>
     <div class="row"><div>Doubled cocktails<p>Now and then, 2 of the same mixed drink</p></div><input type="checkbox" id="optDoubles" checked></div>
+    <div class="row"><div>Call liquor on mixed drinks<p>Some orders name the brand, like "Tito's Soda," "Jack &amp; Ginger" or "Tanqueray &amp; Tonic"</p></div><input type="checkbox" id="optCallMix" checked></div>
     <div class="row"><div>Name the pour<p>"Shot of any liquor" becomes a specific call, like Jameson or Fireball</p></div><input type="checkbox" id="optCalls" checked></div>
     <div class="row"><div>Show packet numbers<p>Turn off to drill names only</p></div><input type="checkbox" id="optNums" checked></div>
     <div class="row"><div>Drill my misses<p>Drinks you get wrong show up more often</p></div><input type="checkbox" id="optWeak" checked></div>
@@ -230,11 +231,50 @@ const R = {
   "E9":{g:"Lowball + shooter",s:["Fill lowball ⅓ with Red Bull","Shooter: ¾ oz Crown Royal","¾ oz peach schnapps","Splash of cranberry","Drop shooter into Red Bull"],st:0,x:1,n:"A Royal Flush dropped into Red Bull, like a Jag Bomb."},
   "E10":{g:"Shooter",s:["½ oz Kahlúa","½ oz Baileys (layer over a bar spoon)","½ oz Grand Marnier (layer on top)"],st:0,x:1,n:"Pour in that order, slowly over the back of a spoon, so it stays in three layers."}
 };
-function recipeHTML(num){
+// Call liquor: brand lists and how a customer orders each mixed drink by brand
+const BRANDS = {
+  vodka:["Tito's","Absolut","Grey Goose","Ketel One","Smirnoff"],
+  gin:["Tanqueray","Bombay Sapphire","Beefeater","Hendrick's"],
+  rum:["Bacardi","Captain Morgan"], rumWhite:["Bacardi","Cruzan"],
+  whiskey:["Jack Daniel's","Jameson","Crown Royal","Jim Beam"],
+  bourbon:["Maker's Mark","Buffalo Trace","Bulleit","Woodford Reserve"],
+  scotch:["Dewar's","Johnnie Walker Black","Glenlivet"],
+  tequila:["Jose Cuervo","1800","Espolòn","Patrón","Casamigos"], premTequila:["Patrón","Don Julio","Casamigos"],
+  brandy:["Korbel","E&J"], citron:["Absolut Citron","Ketel One Citroen"], irish:["Jameson","Tullamore D.E.W.","Bushmills"]
+};
+const SPIRIT = {vodka:"vodka",gin:"gin",rum:"rum",rumWhite:"white rum",whiskey:"whiskey",bourbon:"bourbon",scotch:"scotch",tequila:"tequila",premTequila:"premium tequila",brandy:"brandy",citron:"citrus vodka",irish:"Irish whiskey"};
+const CALL_MIX = {
+  "1":["{B} & Tonic",["gin","vodka"]],"2":["{B} Soda",["vodka"]],"3":["{B} & Ginger",["whiskey"]],"4":["{B} & Water",["scotch"]],
+  "5":["{B} 7",["brandy"]],"6":["{B} & Coke",["rum"]],"7":["{B} Press",["whiskey"]],
+  "10":["{B} Cran",["vodka"]],"10a":["Cape Cod with {B}",["vodka"]],"11":["{B} & OJ",["vodka"]],"12":["{B} Screw-Up",["vodka"]],
+  "14":["Ranch Water with {B}",["tequila"]],"15":["{B} Sunrise",["tequila"]],"16":["{B} Collins",["gin"]],
+  "17":["Dirty Shirley with {B}",["vodka"]],"18":["Black Russian with {B}",["vodka"]],"19":["{B} Negroni",["gin"]],
+  "20":["{B} Old Fashioned",["bourbon"]],"21":["Muddled Old Fashioned with {B}",["bourbon"]],"22":["{B} Manhattan",["bourbon"]],
+  "23":["{B} Sour",["bourbon","whiskey"]],"24":["{B} Gimlet",["gin","vodka"]],"25":["{B} Martini",["gin","vodka"]],
+  "26":["Cosmo with {B}",["citron"]],"27":["{B} Lemon Drop Martini",["citron"]],"28":["{B} Appletini",["vodka"]],
+  "29":["{B} Espresso Martini",["vodka"]],"30":["{B} Chocolate Martini",["vodka"]],
+  "39":["{B} Margarita",["tequila"]],"40":["{B} Strawberry Margarita",["tequila"]],"41":["Top Shelf Margarita with {B}",["premTequila"]],
+  "42":["{B} Daiquiri",["rumWhite"]],"43":["{B} Strawberry Daiquiri",["rumWhite"]],"44":["{B} Bloody Mary",["vodka"]],
+  "47":["{B} Paloma",["tequila"]],"48":["{B} Mule",["vodka"]],"49":["{B} Irish Coffee",["irish"]],"E2":["{B} Mojito",["rumWhite"]]
+};
+// How people actually say the brand when ordering ("Jack & Coke", "Captain & Coke")
+const SAY = {"Jack Daniel's":"Jack","Captain Morgan":"Captain","Crown Royal":"Crown","Bombay Sapphire":"Bombay",
+  "Johnnie Walker Black":"Johnnie Black","Tullamore D.E.W.":"Tullamore","Jim Beam":"Beam"};
+function pickBrand(num){
+  const spec=CALL_MIX[num]; if(!spec) return null;
+  const type=pick(spec[1]); return {b:pick(BRANDS[type]),sp:SPIRIT[type]};
+}
+const BASE_RX=/^([\d½¼¾⅓ ]+oz )(premium tequila|citrus vodka|irish whiskey|white rum|vodka|gin|rum|whiskey|scotch|tequila|brandy)$/i;
+function recipeHTML(num,brand){
   const r=R[num]; if(!r) return "";
-  return `<div class="recipe"><div class="rg">${r.g}</div><ul>${r.s.map(x=>`<li>${x}</li>`).join("")}</ul>
+  return `<div class="recipe"><div class="rg">${r.g}</div><ul>${callSteps(r.s,brand).map(x=>`<li>${x}</li>`).join("")}</ul>
     <div class="rf"><span><b>Garnish:</b> ${r.gn||"None"}</span><span><b>Straw:</b> ${r.st?"Yes":"No"}</span></div>
     ${r.n?`<div class="rn">${r.n}</div>`:""}${r.x?`<div class="rn">Standard bar spec, not from your packet.</div>`:""}</div>`;
+}
+function callSteps(steps,brand){
+  if(!brand) return steps;
+  let done=false;
+  return steps.map(x=>{const m=!done&&x.match(BASE_RX);if(!m)return x;done=true;return `${m[1]}<b>${brand.b}</b> (${brand.sp})`});
 }
 const LESSONS = {1:"1 & 2",2:"3 & 4",3:"5 & 6",4:"7 & 8",5:"9 & 10",6:"11 & 12",7:"13 & 14"};
 const CALLS = {
@@ -265,7 +305,7 @@ const store = {
   get(k,d){try{const v=localStorage.getItem("btd_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},
   set(k,v){try{localStorage.setItem("btd_"+k,JSON.stringify(v))}catch(e){}}
 };
-let settings = Object.assign({sizes:[1,2,3],lessons:[1,2,3,4,5,6,7],shots:true,doubles:true,calls:true,nums:true,weak:true,hint:false,timer:true,recipes:true,extras:true,par:45}, store.get("settings",{}));
+let settings = Object.assign({sizes:[1,2,3],lessons:[1,2,3,4,5,6,7],shots:true,doubles:true,calls:true,nums:true,weak:true,hint:false,timer:true,recipes:true,extras:true,callMix:true,par:45}, store.get("settings",{}));
 let stats = Object.assign({tickets:0,drinks:0,right:0,graded:0,secs:0,miss:{},seen:{}}, store.get("stats",{}));
 let ticket=null, t0=0, elapsed=0, tick=null, ticketNo=store.get("no",100);
 
@@ -287,7 +327,7 @@ Object.entries(LESSONS).forEach(([k,v])=>chip($("lessonChips"),"les"+k,"Lesson "
   if(c) settings.lessons.push(+k); else if(settings.lessons.length>1) settings.lessons=settings.lessons.filter(x=>x!==+k); else el.checked=true;
   saveSettings();
 }));
-[["optShots","shots"],["optDoubles","doubles"],["optCalls","calls"],["optNums","nums"],["optWeak","weak"],["optHint","hint"],["optTimer","timer"],["optRecipe","recipes"],["optExtras","extras"]].forEach(([id,k])=>{
+[["optShots","shots"],["optDoubles","doubles"],["optCalls","calls"],["optNums","nums"],["optWeak","weak"],["optHint","hint"],["optTimer","timer"],["optRecipe","recipes"],["optExtras","extras"],["optCallMix","callMix"]].forEach(([id,k])=>{
   $(id).checked=settings[k];
   $(id).addEventListener("change",e=>{settings[k]=e.target.checked;saveSettings();applyTimerVis();if(ticket)renderTicket(false)});
 });
@@ -326,7 +366,9 @@ function newTicket(){
     else if(settings.doubles && d[3]!=="shot" && Math.random()<.12) qty=2;
     let call=null;
     if(settings.calls && CALLS[d[0]]) call=pick(CALLS[d[0]]);
-    items.push({num:d[0],name:d[1],kind:d[3],qty,call,grade:null});
+    let brand=null;
+    if(settings.callMix && CALL_MIX[d[0]] && Math.random()<.45) brand=pickBrand(d[0]);
+    items.push({num:d[0],name:d[1],kind:d[3],qty,call,brand,grade:null});
   }
   ticketNo++; store.set("no",ticketNo);
   ticket={no:ticketNo,items,time:new Date(),graded:false};
@@ -336,6 +378,7 @@ function newTicket(){
   if(settings.hint) showHint(); else $("hint").hidden=true;
 }
 function displayName(it){
+  if(it.brand) return CALL_MIX[it.num][0].replace("{B}",SAY[it.brand.b]||it.brand.b);
   if(!it.call) return it.name;
   if(it.num==="8"||it.num==="8a") return "Shot of "+it.call;
   if(it.num==="9") return it.call+" on the rocks";
@@ -351,9 +394,9 @@ function renderTicket(anim){
   el.innerHTML=`<div class="tmeta"><span>TKT #${ticket.no}</span><span>${count} drink${count>1?"s":""}</span><span>${hh}</span></div>`+
     ticket.items.map((it,i)=>`<div class="titem">
       <span class="qty ${it.qty>1?"multi":""}">${it.qty}×</span>
-      <span class="dname">${displayName(it)}${settings.nums?`<span class="dnum">#${it.num}${it.call?" · "+it.name:""}</span>`:""}</span>
+      <span class="dname">${displayName(it)}${settings.nums?`<span class="dnum">#${it.num}${it.call||it.brand?" · "+it.name:""}</span>`:""}</span>
       ${ticket.graded?`<span class="grade"><button type="button" class="ok ${it.grade===true?"on":""}" data-i="${i}" data-g="1" aria-label="Made correctly">✓</button><button type="button" class="no ${it.grade===false?"on":""}" data-i="${i}" data-g="0" aria-label="Made incorrectly">✗</button></span>`:""}
-    </div>${ticket.graded&&settings.recipes?recipeHTML(it.num):""}`).join("");
+    </div>${ticket.graded&&settings.recipes?recipeHTML(it.num,it.brand):""}`).join("");
   if(anim){el.classList.remove("print");void el.offsetWidth;el.classList.add("print")}
   el.querySelectorAll(".grade button").forEach(b=>b.addEventListener("click",()=>{
     ticket.items[+b.dataset.i].grade = b.dataset.g==="1";
